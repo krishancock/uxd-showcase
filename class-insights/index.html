@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class Insights Prototype — Canvas, SER &amp; AdRx</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter / Lato-compatible Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #2D3B45;
+      background-color: #ffffff;
+    }
+
+    /* Canvas Crimson Brand Color */
+    .text-iu-crimson { color: #990000; }
+    .bg-iu-crimson { background-color: #990000; }
+    .border-iu-crimson { border-color: #990000; }
+
+    /* Custom Rivet-style Toggle Switch */
+    .rvt-switch {
+      display: inline-flex;
+      align-items: center;
+      width: 68px;
+      height: 32px;
+      padding: 3px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background-color 0.18s ease;
+      position: relative;
+      user-select: none;
+    }
+    .rvt-switch[aria-checked="false"] {
+      background-color: #243142;
+    }
+    .rvt-switch[aria-checked="true"] {
+      background-color: #0D6800;
+    }
+    .rvt-switch:focus-visible {
+      outline: 2px solid #006298;
+      outline-offset: 2px;
+    }
+    .rvt-switch-thumb {
+      width: 26px;
+      height: 26px;
+      background-color: #ffffff;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease;
+      flex-shrink: 0;
+    }
+    .rvt-switch[aria-checked="false"] .rvt-switch-thumb {
+      transform: translateX(0);
+      color: #243142;
+    }
+    .rvt-switch[aria-checked="true"] .rvt-switch-thumb {
+      transform: translateX(36px);
+      color: #0D6800;
+    }
+    .rvt-switch-label {
+      position: absolute;
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .rvt-switch[aria-checked="false"] .rvt-switch-label {
+      right: 11px;
+    }
+    .rvt-switch[aria-checked="true"] .rvt-switch-label {
+      left: 11px;
+    }
+
+    /* Subtle fade-in for inline saved indicator */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(1px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-saved {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex bg-white antialiased">
+
+  <!-- ========================================================= -->
+  <!-- FAR-LEFT GLOBAL SYSTEM SWITCHER RAIL (TEXT ONLY)          -->
+  <!-- ========================================================= -->
+  <nav
+    aria-label="System Switcher"
+    class="w-32 sm:w-36 shrink-0 bg-[#1B2430] text-slate-200 flex flex-col border-r border-slate-800 select-none z-30"
+  >
+    <div class="px-3.5 py-4 border-b border-slate-700/80">
+      <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        Prototype Views
+      </span>
+    </div>
+
+    <div class="p-2 space-y-1.5 flex-1">
+      <button
+        id="sysBtn-canvas"
+        type="button"
+        aria-current="page"
+        onclick="switchSystem('canvas')"
+        class="w-full text-left px-3 py-2.5 rounded-md text-xs font-semibold bg-white text-[#1E2B3A] shadow-sm transition-colors"
+      >
+        <span class="block">Canvas</span>
+        <span class="block text-[11px] font-normal text-slate-600">(Faculty)</span>
+      </button>
+
+      <button
+        id="sysBtn-ser"
+        type="button"
+        onclick="switchSystem('ser')"
+        class="w-full text-left px-3 py-2.5 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+      >
+        <span class="block">SER</span>
+        <span class="block text-[11px] font-normal text-slate-400">(Faculty)</span>
+      </button>
+
+      <button
+        id="sysBtn-adrx"
+        type="button"
+        onclick="switchSystem('adrx')"
+        class="w-full text-left px-3 py-2.5 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+      >
+        <span class="block">AdRx</span>
+        <span class="block text-[11px] font-normal text-slate-400">(Advisors)</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- SYSTEM 1: CANVAS FOR FACULTY WORKSPACE                    -->
+  <!-- ========================================================= -->
+  <div id="canvasWorkspace" class="flex-1 flex flex-col min-w-0 bg-white">
+    <!-- Canvas Top Header Bar -->
+    <header class="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          id="toggleNavBtn"
+          type="button"
+          aria-label="Toggle course navigation"
+          aria-expanded="true"
+          class="p-1.5 text-iu-crimson hover:bg-gray-100 rounded transition-colors"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm sm:text-base truncate">
+          <a href="#course" onclick="showSettingsView(); return false;" class="text-iu-crimson hover:underline truncate">
+            FA26-BL-ENG-W131-31534
+          </a>
+          <span class="text-gray-400" aria-hidden="true">&rsaquo;</span>
+          <span id="breadcrumbCurrent" class="text-gray-700 font-normal truncate">Settings</span>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Canvas Main Container -->
+    <div class="flex-1 flex min-w-0">
+      <!-- Canvas Course Navigation Sidebar -->
+      <aside id="courseSidebar" aria-label="Course Navigation" class="w-48 sm:w-52 shrink-0 bg-white py-4 px-3">
+        <div class="px-2 pb-2 text-[11px] italic text-gray-500">
+          Fall 2026
+        </div>
+        <ul class="space-y-1 text-[13px]">
+          <li><a href="#home" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Home</a></li>
+          <li><a href="#announcements" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Announcements</a></li>
+          <li><a href="#syllabus" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Syllabus</a></li>
+          <li><a href="#discussions" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Discussions</a></li>
+          <li><a href="#grades" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Grades</a></li>
+          <li><a href="#people" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">People</a></li>
+          <li><a href="#modules" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Modules</a></li>
+          <li><a href="#policies-1" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline leading-snug">Campus Course Policies</a></li>
+          <li><a href="#care-referral" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Care Referral</a></li>
+          <li><a href="#policies-2" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline leading-snug">Campus Course Policies</a></li>
+          <li><a href="#ser-student" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline leading-snug">Student Engagement Roster (Student)</a></li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#ser-faculty" onclick="switchSystem('ser'); return false;" class="text-iu-crimson hover:underline leading-snug">Student Engagement Roster (Faculty)</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-label="Not visible to students">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li><a href="#iu-libraries" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">IU Libraries</a></li>
+          <li><a href="#library-guide" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Library Research Guide</a></li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#attendance" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Attendance</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li><a href="#questionnaire" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline">Course Questionnaire</a></li>
+          <li><a href="#etexts" onclick="event.preventDefault();" class="block px-2 py-1 text-iu-crimson hover:underline leading-snug">IU eTexts (Unizin Engage)</a></li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#assignments" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Assignments</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#quizzes" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Quizzes</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#files" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Files</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#outcomes" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Outcomes</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li class="flex items-center justify-between gap-1 px-2 py-1">
+            <a href="#pages" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">Pages</a>
+            <svg class="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21M6.228 6.228A10.45 10.45 0 002.457 12c1.275 4.057 5.065 7 9.543 7 1.384 0 2.705-.281 3.91-.789" />
+            </svg>
+          </li>
+          <li class="pt-0.5">
+            <button
+              id="settingsNavLink"
+              type="button"
+              onclick="showSettingsView()"
+              class="w-full text-left px-2 py-1 font-semibold text-gray-900 border-l-2 border-gray-900"
+            >
+              Settings
+            </button>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- Canvas Primary Content Area -->
+      <main class="flex-1 p-5 sm:p-7 min-w-0">
+        <div id="canvasSettingsGrid" class="grid grid-cols-1 md:grid-cols-[1fr_220px] lg:grid-cols-[1fr_240px] gap-8 items-start">
+          <!-- Left Column: Switches between Course Details and Share Class Insights -->
+          <div class="min-w-0">
+            <!-- View A: Course Settings -->
+            <div id="settingsView" class="space-y-6">
+              <!-- Canvas Settings Tabs -->
+              <div class="border-b border-gray-200 flex flex-wrap gap-6 text-sm">
+                <button type="button" class="pb-2.5 font-medium text-[#2D3B45] border-b-2 border-[#2D3B45] -mb-px">Course Details</button>
+                <button type="button" class="pb-2.5 text-iu-crimson hover:underline">Sections</button>
+                <button type="button" class="pb-2.5 text-iu-crimson hover:underline">Navigation</button>
+                <button type="button" class="pb-2.5 text-iu-crimson hover:underline">Apps</button>
+                <button type="button" class="pb-2.5 text-iu-crimson hover:underline">Feature Options</button>
+              </div>
+
+              <!-- Course Details Heading & Published Status -->
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h1 class="text-2xl font-normal text-[#2D3B45]">Course Details</h1>
+                <div class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#0D6800]">
+                  <span>Course is Published</span>
+                  <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Course Details Form -->
+              <div class="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-y-5 gap-x-6 text-sm items-start max-w-2xl">
+                <!-- Image -->
+                <div class="font-semibold text-[#2D3B45] sm:pt-1">Image:</div>
+                <div>
+                  <div class="relative w-60 h-36 rounded overflow-hidden border border-gray-200 bg-stone-200">
+                    <img
+                      src="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=480&q=80"
+                      onerror="this.onerror=null;this.src='https://placehold.co/240x144/e7e5e4/44403c?text=Course+Image';"
+                      alt="Fountain pen writing on lined paper"
+                      class="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Course image options"
+                      class="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-700/80 hover:bg-slate-800 text-white flex items-center justify-center"
+                    >
+                      <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M10 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Name -->
+              <!-- Course Code -->
+              <div class="font-semibold text-[#2D3B45] sm:pt-2">Course Code:</div>
+              <div>
+                <input
+                  type="text"
+                  aria-label="Course Code"
+                  value="FA26-BL-ENG-W131-31534"
+                  readonly
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-600 bg-gray-100"
+                />
+              </div>
+
+              <!-- Blueprint Course -->
+              <div class="font-semibold text-[#2D3B45]">Blueprint Course:</div>
+              <div class="text-[#2D3B45]">No</div>
+
+              <!-- Course Template -->
+              <div class="font-semibold text-[#2D3B45]">Course Template:</div>
+              <label class="inline-flex items-center gap-2 text-gray-400">
+                <input type="checkbox" disabled class="rounded border-gray-300" />
+                <span>Enable course as a Course Template</span>
+              </label>
+
+              <!-- Time Zone -->
+              <div class="font-semibold text-[#2D3B45] sm:pt-2">Time Zone:</div>
+              <div>
+                <select aria-label="Time Zone" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-[#2D3B45] bg-white">
+                  <option selected>Eastern Time (US &amp; Canada) (-05:00/-04:00)</option>
+                  <option>Central Time (US &amp; Canada) (-06:00/-05:00)</option>
+                </select>
+              </div>
+
+              <!-- Subaccount -->
+              <div class="font-semibold text-[#2D3B45]">Subaccount:</div>
+              <div>
+                <a href="#subaccount" onclick="event.preventDefault();" class="text-iu-crimson hover:underline">BL-ENG</a>
+              </div>
+
+              <!-- Term -->
+              <div class="font-semibold text-[#2D3B45]">Term:</div>
+              <div class="text-[#2D3B45]">Fall 2026</div>
+
+              <!-- Participation -->
+              <div class="font-semibold text-[#2D3B45] sm:pt-2">Participation:</div>
+              <div class="space-y-3">
+                <select aria-label="Participation" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-[#2D3B45] bg-white">
+                  <option selected>Term</option>
+                  <option>Course</option>
+                </select>
+                <p class="text-xs text-gray-600">
+                  Course participation is limited to <strong class="font-semibold text-[#2D3B45]">term</strong> start and end dates.
+                </p>
+
+                <!-- Start Date/Time -->
+                <div class="space-y-1.5 pt-1">
+                  <div class="text-xs font-semibold text-[#2D3B45]">Start</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="relative">
+                      <input type="text" value="Thu, Jun 4, 2026" readonly aria-label="Start Date" class="w-full border border-gray-200 rounded px-3 py-2 pr-8 text-xs text-gray-400 bg-gray-50" />
+                      <svg class="w-4 h-4 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    <select disabled aria-label="Start Time" class="w-full border border-gray-200 rounded px-3 py-2 text-xs text-gray-400 bg-gray-50">
+                      <option selected>12:00 AM</option>
+                    </select>
+                  </div>
+                  <div class="text-[11px] text-gray-500 space-y-0.5 pt-0.5">
+                    <div>Local: Jun 4, 2026, 12:00 AM</div>
+                    <div>Course: Jun 4, 2026, 12:00 AM</div>
+                  </div>
+                </div>
+
+                <!-- End Date/Time -->
+                <div class="space-y-1.5 pt-1">
+                  <div class="text-xs font-semibold text-[#2D3B45]">End</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="relative">
+                      <input type="text" value="Thu, Jan 7, 2027" readonly aria-label="End Date" class="w-full border border-gray-200 rounded px-3 py-2 pr-8 text-xs text-gray-400 bg-gray-50" />
+                      <svg class="w-4 h-4 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    <select disabled aria-label="End Time" class="w-full border border-gray-200 rounded px-3 py-2 text-xs text-gray-400 bg-gray-50">
+                      <option selected>12:00 AM</option>
+                    </select>
+                  </div>
+                  <div class="text-[11px] text-gray-500 pt-0.5">
+                    <div>Local: Jan 7, 2027, 12:00 AM</div>
+                  </div>
+                </div>
+              </div>
+              </div>
+            </div>
+
+            <!-- View B: Share Class Insights View -->
+            <div id="classInsightsView" class="hidden space-y-5 max-w-2xl">
+              <div>
+                <button
+                  type="button"
+                  onclick="showSettingsView()"
+                  class="inline-flex items-center gap-1.5 text-sm text-iu-crimson hover:underline"
+                >
+                  <span aria-hidden="true">&larr;</span>
+                  <span>Back to Course Settings</span>
+                </button>
+              </div>
+
+              <div class="space-y-2.5">
+                <h1 class="text-2xl font-normal text-[#1E2B3A]">Share Class Insights</h1>
+                <p class="text-sm text-[#2D3B45] leading-relaxed">
+                  Choose which class data to share with academic advisors in AdRx to help coordinate early student support.
+                </p>
+              </div>
+
+              <div class="pt-3 space-y-3">
+                <h2 class="text-xl font-normal text-[#1E2B3A]">Running grades</h2>
+                <p class="text-sm text-[#2D3B45] leading-relaxed">
+                  Share student running grades and class averages for this course and all cross-listed sections. You can turn this off at any time.
+                </p>
+
+                <div class="pt-2 flex flex-wrap items-center gap-4">
+                  <span id="runningGradesLabel" class="text-sm text-[#2D3B45]">
+                    Share running grades
+                  </span>
+
+                  <div class="flex items-center gap-3">
+                    <button
+                      id="runningGradesSwitch"
+                      type="button"
+                      role="switch"
+                      aria-checked="false"
+                      aria-labelledby="runningGradesLabel"
+                      onclick="toggleRunningGrades()"
+                      class="rvt-switch shrink-0"
+                    >
+                      <span class="rvt-switch-thumb" aria-hidden="true">
+                        <svg id="iconOff" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        <svg id="iconOn" class="hidden w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.75" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                      </span>
+                      <span id="switchText" class="rvt-switch-label" aria-hidden="true">Off</span>
+                    </button>
+
+                    <span
+                      id="savedIndicator"
+                      aria-live="polite"
+                      class="hidden inline-flex items-center gap-1.5 text-sm font-medium text-[#0D6800] animate-saved"
+                    >
+                      <svg width="16" height="16" class="w-4 h-4 shrink-0 text-[#0D6800]" fill="none" stroke="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="8" r="6.75" stroke-width="1.75" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8.25L7 10.25L11.25 6" />
+                      </svg>
+                      <span>Saved</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Course Settings Action List & Current Users -->
+          <aside id="courseSettingsRightSidebar" aria-label="Course Settings Actions" class="space-y-6 text-[13px] text-[#2D3B45]">
+            <ul class="divide-y divide-gray-200">
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                  <span>Share to Commons</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                  </svg>
+                  <span>Cross-listing Assistant</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  id="shareClassInsightsLink"
+                  type="button"
+                  onclick="showClassInsightsView()"
+                  class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded transition-colors"
+                >
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  <span>Share Class Insights</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                  </svg>
+                  <span>Multi-Tool</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                  </svg>
+                  <span>Course Statistics</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Course Calendar</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+                  </svg>
+                  <span>Copy this Course</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  <span>Import Course Content</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Export Course Content</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                  </svg>
+                  <span>Validate Links in Content</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded">
+                  <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <span>Blueprint Manager</span>
+                </button>
+              </li>
+            </ul>
+
+            <!-- Current Users Summary Table -->
+            <div class="pt-1">
+              <h2 class="text-xs font-semibold text-[#2D3B45] pb-2 border-b border-gray-200">Current Users</h2>
+              <dl class="divide-y divide-gray-200 text-xs">
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Students:</dt><dd>23</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Instructor-Added Student:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Teachers:</dt><dd>1</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Co-Instructor:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Librarian:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">TAs:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Grader:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Designers:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Peer Tutor:</dt><dd>None</dd></div>
+                <div class="py-2 flex justify-between"><dt class="font-semibold">Observers:</dt><dd>None</dd></div>
+              </dl>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SYSTEM 2: STUDENT ENGAGEMENT ROSTER (SER) WORKSPACE       -->
+  <!-- ========================================================= -->
+  <div id="serWorkspace" class="hidden flex-1 flex flex-col min-w-0 bg-white">
+    <!-- SER Top Header -->
+    <header class="bg-white border-b border-gray-200 flex items-center justify-between pr-4 sm:pr-6 sticky top-0 z-20">
+      <div class="flex items-center gap-4">
+        <div class="w-14 h-14 bg-[#990000] flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-8 h-8 text-white" viewBox="0 0 36 42" fill="currentColor">
+            <path d="M21.5 2h-7v3.5h1.8v18.2h-4.5V10.5h1.7V7H7v3.5h1.8v15.2c0 2.5 2 4.5 4.5 4.5h3v6.3h-2.5V40h8.4v-3.5h-2.5v-6.3h3c2.5 0 4.5-2 4.5-4.5V10.5H29V7h-6.5v3.5h1.7v13.2h-4.5V5.5h1.8V2z"/>
+          </svg>
+        </div>
+        <span class="text-xl sm:text-2xl font-normal text-[#1E2B3A] tracking-tight">Student Engagement Roster</span>
+      </div>
+
+      <nav aria-label="SER utility navigation" class="flex items-center gap-5 text-sm text-[#2D3B45]">
+        <a href="#progress-reports" onclick="event.preventDefault();" class="hover:text-[#006298] hover:underline">Progress Reports</a>
+        <button type="button" class="inline-flex items-center gap-1 hover:text-[#006298]">
+          <span>Help</span>
+          <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <span class="text-[#2D3B45]">crmatt</span>
+      </nav>
+    </header>
+
+    <!-- SER Info Banner -->
+    <div class="border-b border-gray-200 px-6 sm:px-14 py-3.5 flex items-center gap-2.5 text-sm text-[#2D3B45]">
+      <svg class="w-5 h-5 text-[#006298] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 11v5m0-8h.01" />
+      </svg>
+      <span>There are no student progress report feedback requests.</span>
+    </div>
+
+    <!-- SER Main Course Lists -->
+    <main class="px-6 sm:px-14 py-7 max-w-5xl space-y-10">
+      <!-- Fall 2026 Term -->
+      <section aria-labelledby="serFallHeading" class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-3 md:gap-4 items-center">
+          <h2 id="serFallHeading" class="text-lg font-normal text-[#1E2B3A]">Fall 2026: Bloomington</h2>
+          <div class="flex items-center gap-1.5 text-xs sm:text-[13px] text-[#2D3B45]">
+            <span>Share running grades</span>
+            <button
+              type="button"
+              onclick="openSerInfoDialog(this)"
+              aria-label="About sharing running grades"
+              class="text-[#006298] hover:text-[#004d78] rounded-full focus:outline-none focus:ring-2 focus:ring-[#006298]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11v5m0-8h.01" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="serFallCoursesList" class="space-y-5"></div>
+      </section>
+
+      <hr class="border-gray-200" />
+
+      <!-- Spring 2027 Term -->
+      <section aria-labelledby="serSpringHeading" class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-3 md:gap-4 items-center">
+          <h2 id="serSpringHeading" class="text-lg font-normal text-[#1E2B3A]">Spring 2027: Bloomington</h2>
+          <div class="flex items-center gap-1.5 text-xs sm:text-[13px] text-[#2D3B45]">
+            <span>Share running grades</span>
+            <button
+              type="button"
+              onclick="openSerInfoDialog(this)"
+              aria-label="About sharing running grades"
+              class="text-[#006298] hover:text-[#004d78] rounded-full focus:outline-none focus:ring-2 focus:ring-[#006298]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11v5m0-8h.01" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="serSpringCoursesList" class="space-y-5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Non-Modal Lightweight Dialog for SER "Share running grades" Info Icon -->
+  <div
+    id="serInfoDialog"
+    role="dialog"
+    aria-labelledby="serInfoDialogTitle"
+    class="hidden fixed top-20 right-6 z-50 bg-white rounded-md shadow-lg border border-gray-300 max-w-sm w-[calc(100%-3rem)] p-5 space-y-3"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <h2 id="serInfoDialogTitle" class="text-base font-semibold text-[#1E2B3A]">
+        Share running grades
+      </h2>
+      <button
+        id="serInfoDialogCloseBtn"
+        type="button"
+        onclick="closeSerInfoDialog()"
+        aria-label="Close dialog"
+        class="p-1 -mt-1 -mr-1 text-gray-500 hover:text-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-[#006298]"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <p class="text-sm text-[#2D3B45] leading-relaxed">
+      Share student running grades and class averages with academic advisors in AdRx to help coordinate early student support. Applies to all cross-listed sections, and you can turn this off at any time.
+    </p>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SYSTEM 3: ADRX FOR ADVISORS WORKSPACE                     -->
+  <!-- ========================================================= -->
+  <div id="adrxWorkspace" class="hidden flex-1 flex flex-col min-w-0 bg-[#F7F8FA]">
+    <!-- Top IU Advising Records Header -->
+    <header class="bg-white border-b border-gray-200 flex items-center justify-between pr-4 sm:pr-6 sticky top-0 z-20">
+      <div class="flex items-center gap-4">
+        <div class="w-14 h-14 bg-[#990000] flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-8 h-8 text-white" viewBox="0 0 36 42" fill="currentColor">
+            <path d="M21.5 2h-7v3.5h1.8v18.2h-4.5V10.5h1.7V7H7v3.5h1.8v15.2c0 2.5 2 4.5 4.5 4.5h3v6.3h-2.5V40h8.4v-3.5h-2.5v-6.3h3c2.5 0 4.5-2 4.5-4.5V10.5H29V7h-6.5v3.5h1.7v13.2h-4.5V5.5h1.8V2z"/>
+          </svg>
+        </div>
+        <span class="text-xl sm:text-2xl font-normal text-[#1E2B3A] tracking-tight">Advising Records</span>
+      </div>
+
+      <nav aria-label="Advising Records utility navigation" class="flex items-center gap-4 sm:gap-6 text-sm text-[#2D3B45]">
+        <button type="button" class="inline-flex items-center gap-1.5 hover:text-[#006298]">
+          <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+          </svg>
+          <span class="hidden sm:inline">Search</span>
+        </button>
+        <a href="#caseload" onclick="event.preventDefault();" class="hidden md:inline hover:text-[#006298] hover:underline">Caseload</a>
+        <a href="#campaigns" onclick="event.preventDefault();" class="hidden md:inline hover:text-[#006298] hover:underline">Campaigns</a>
+        <button type="button" class="hidden sm:inline-flex items-center gap-1 hover:text-[#006298]">
+          <span>Resources</span>
+          <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <button type="button" aria-label="Notifications" class="w-8 h-8 rounded-full border border-gray-300 flex items-center justify-center text-gray-600 hover:bg-gray-50">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+        </button>
+        <button type="button" class="inline-flex items-center gap-1.5 hover:opacity-80" aria-label="User menu KH">
+          <span class="w-7 h-7 rounded-full bg-[#243142] text-white text-xs font-semibold flex items-center justify-center">KH</span>
+          <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- AdRx Body Container: Student Profile Left Rail + Main Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row min-w-0">
+
+      <!-- Left Student Profile & Quick Links Sidebar -->
+      <aside id="adrxStudentSidebar" class="w-full lg:w-64 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-gray-200 flex flex-col">
+        <!-- Hide button row -->
+        <div class="p-2.5 flex justify-end">
+          <button
+            type="button"
+            onclick="toggleAdrxSidebar()"
+            class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#006298] border border-gray-300 rounded hover:bg-gray-50"
+          >
+            <span aria-hidden="true">&laquo;</span>
+            <span>hide</span>
+          </button>
+        </div>
+
+        <!-- Student Identity Card -->
+        <div class="px-5 pb-5 text-center border-b border-gray-200">
+          <div class="w-24 h-24 mx-auto bg-gray-100 rounded flex items-end justify-center overflow-hidden mb-3 border border-gray-200" aria-hidden="true">
+            <svg class="w-20 h-20 text-gray-500" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+            </svg>
+          </div>
+          <div class="text-base font-medium text-[#1E2B3A]">Ella Thompson</div>
+          <div class="text-xs text-gray-600 mt-0.5">Pronouns: she/her/hers</div>
+          <a href="mailto:ethompson@iu.edu" onclick="event.preventDefault();" class="block text-xs text-[#006298] underline mt-0.5">ethompson@iu.edu</a>
+          <div class="text-xs text-gray-700 mt-0.5">508923876</div>
+
+          <div class="grid grid-cols-3 gap-1 mt-4 pt-2 text-center">
+            <div>
+              <div class="text-[10px] text-gray-500">Undergrad &middot; BL</div>
+              <div class="text-xs font-medium text-[#1E2B3A] mt-0.5">Sophomore</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-500">GPA</div>
+              <div class="text-xs font-medium text-[#1E2B3A] mt-0.5">2.897</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-500">Cum. Credits</div>
+              <div class="text-xs font-medium text-[#1E2B3A] mt-0.5">38</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Academic Program Accordion -->
+        <div class="px-4 py-3.5 border-b border-gray-200 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-gray-500">Undergraduate Career</div>
+            <div class="text-sm font-medium text-[#1E2B3A]">Spanish BA</div>
+            <div class="text-xs text-gray-600">Bloomington</div>
+          </div>
+          <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <!-- Assigned Advisors Accordion -->
+        <div class="px-4 py-3.5 border-b border-gray-200 flex items-center justify-between">
+          <span class="text-sm font-medium text-[#1E2B3A]">Assigned Advisors (2)</span>
+          <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <!-- Quick Links -->
+        <div class="p-4 space-y-2.5 text-xs">
+          <div class="flex items-center gap-1.5 font-semibold text-[#1E2B3A]">
+            <span>Quick Links</span>
+            <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+            </svg>
+          </div>
+
+          <div>
+            <div class="flex items-center gap-1.5 text-[#004d78] font-medium py-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+              </svg>
+              <span>OnBase</span>
+            </div>
+            <ul class="pl-5 space-y-1.5 text-[#006298]">
+              <li><a href="#onbase-view" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">View Documents</a></li>
+              <li><a href="#onbase-upload" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Upload Document</a></li>
+              <li><a href="#onbase-access" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Accessibility Documents</a></li>
+            </ul>
+          </div>
+
+          <ul class="space-y-1.5 text-[#006298] pt-1">
+            <li><a href="#stellic-audit" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Stellic Audit</a></li>
+            <li><a href="#stellic-plan" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Stellic Plan</a></li>
+            <li><a href="#aar" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">AAR</a></li>
+            <li><a href="#what-if" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">What-if AAR</a></li>
+            <li><a href="#transcripts" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Unofficial Transcripts</a></li>
+            <li><a href="#schedule" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Current Schedule</a></li>
+            <li><a href="#course-history" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Course History</a></li>
+            <li><a href="#planner" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Planner</a></li>
+            <li><a href="#term-history" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Term History</a></li>
+            <li><a href="#shopping-cart" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Shopping Cart</a></li>
+            <li><a href="#permissions" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Permissions</a></li>
+            <li><a href="#igps-plan" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">iGPS Plan</a></li>
+            <li><a href="#schedule-builder" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Schedule Builder</a></li>
+            <li><a href="#sis-student-center" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">SIS Student Center</a></li>
+            <li><a href="#sis-admin-center" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">SIS Admin Center</a></li>
+            <li><a href="#sas-calendar" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">SAS Calendar (as student)</a></li>
+            <li><a href="#soar" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">SOAR (as student)</a></li>
+            <li><a href="#learning-iu" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Learning IU</a></li>
+            <li><a href="#stellic" onclick="event.preventDefault();" class="underline hover:text-[#004d78]">Stellic</a></li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Main AdRx Tab & Cards Area -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Sub-navigation Tabs + Add Contact Note Button -->
+        <div class="bg-white border-b border-gray-200 px-6 pt-3 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-6 text-sm" role="tablist">
+            <button type="button" role="tab" aria-selected="false" class="pb-3 px-1 text-[#2D3B45] hover:text-[#006298]">
+              Student Summary
+            </button>
+            <button type="button" role="tab" aria-selected="true" class="pb-3 px-1 font-medium text-[#006298] border-b-[3px] border-[#006298] -mb-px">
+              Insights (2)
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="pb-3 px-1 text-[#2D3B45] hover:text-[#006298]">
+              Additional Info
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="pb-3 px-1 text-[#2D3B45] hover:text-[#006298]">
+              Contact History
+            </button>
+          </div>
+
+          <div class="pb-2.5 flex items-center gap-3">
+            <button
+              id="adrxShowSidebarBtn"
+              type="button"
+              onclick="toggleAdrxSidebar()"
+              class="hidden px-2.5 py-1.5 text-xs font-medium text-[#006298] border border-gray-300 rounded hover:bg-gray-50"
+            >
+              &raquo; Show Student Info
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium text-[#006298] border border-[#006298] rounded hover:bg-blue-50"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Add Contact Note</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Two-Column Insights Cards Grid -->
+        <main class="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-5 items-start max-w-6xl">
+          <!-- Primary Column: Alerts, Appointments, Updated Canvas Metrics -->
+          <div class="space-y-5 min-w-0">
+
+            <!-- Alerts Card -->
+            <section aria-labelledby="adrxAlertsHeading" class="bg-white border border-gray-200 rounded">
+              <div class="px-4 py-3 border-b border-gray-200">
+                <h2 id="adrxAlertsHeading" class="text-sm font-semibold text-[#1E2B3A]">Alerts (2)</h2>
+              </div>
+              <div class="divide-y divide-gray-200 text-sm">
+                <div class="px-4 py-3.5 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+                  <div class="text-[#1E2B3A] max-w-xs leading-snug">
+                    Low Canvas Activity - IU 1st/2nd Year Cohorts - Wks 5-6 (FA26)
+                  </div>
+                  <div class="flex items-center gap-4 text-xs text-gray-600 shrink-0">
+                    <svg class="w-4 h-4 text-[#006298]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-label="Note attached">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Oct 5, 2026</span>
+                    <button type="button" class="text-[#006298] font-semibold hover:underline">Dismiss</button>
+                  </div>
+                </div>
+                <div class="px-4 py-3.5 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+                  <div class="text-[#1E2B3A] max-w-xs leading-snug">
+                    SAS appointment not scheduled/completed
+                  </div>
+                  <div class="flex items-center gap-4 text-xs text-gray-600 shrink-0">
+                    <span>Aug 24, 2026</span>
+                    <button type="button" class="text-[#006298] font-semibold hover:underline">Dismiss</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Appointments Card -->
+            <section aria-labelledby="adrxApptsHeading" class="bg-white border border-gray-200 rounded">
+              <div class="px-4 py-3 border-b border-gray-200">
+                <h2 id="adrxApptsHeading" class="text-sm font-semibold text-[#1E2B3A]">Appointments</h2>
+              </div>
+              <div class="px-4 py-4 text-sm text-[#2D3B45] leading-relaxed">
+                Error loading box information. If you continue to receive this message please contact
+                <a href="#ocss" onclick="event.preventDefault();" class="text-[#006298] underline">OCSS</a>
+              </div>
+            </section>
+
+            <!-- UPDATED CANVAS METRICS CARD (Screen 2 Replacement) -->
+            <section aria-labelledby="adrxCanvasMetricsHeading" class="bg-white border border-gray-200 rounded">
+              <div class="px-4 py-3 border-b border-gray-200">
+                <h2 id="adrxCanvasMetricsHeading" class="text-base font-semibold text-[#1E2B3A]">Canvas Metrics</h2>
+              </div>
+
+              <div class="p-4 sm:p-5 space-y-5">
+                <p class="text-sm text-[#2D3B45]">
+                  View student performance metrics in their Canvas courses alongside class averages.
+                </p>
+
+                <ul class="list-disc pl-5 space-y-1 text-sm text-[#2D3B45]">
+                  <li><strong class="font-semibold text-[#1E2B3A]">Assignments:</strong> Includes past and current due dates only.</li>
+                  <li><strong class="font-semibold text-[#1E2B3A]">Class average:</strong> Requires more than 10 enrolled students.</li>
+                  <li><strong class="font-semibold text-[#1E2B3A]">Active minutes &amp; Sessions:</strong> Reflects the past 2 weeks. Active minutes exclude idle periods over 25 minutes.</li>
+                </ul>
+
+                <h3 class="text-base font-bold text-[#1E2B3A] pt-1">Bloomington &mdash; Fall 2026</h3>
+
+                <!-- Course Card 1: Instructor Opted-In State (Showing Running Grade & Class Average) -->
+                <div class="border border-gray-300 rounded-md p-4 space-y-4">
+                  <div>
+                    <div class="text-base font-bold text-[#1E2B3A]">SPH-W 116 #4060 &ndash; WILDERNESS FIRST AID</div>
+                    <div class="text-xs text-gray-600 mt-0.5">Non Standard Session (10/3/2026 &ndash; 10/4/2026)</div>
+                  </div>
+
+                  <div>
+                    <div class="text-sm font-medium text-[#1E2B3A]">Academic Performance</div>
+                    <div class="text-sm text-[#2D3B45] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>Running grade: 88.42%</span>
+                      <span class="text-gray-400" aria-hidden="true">|</span>
+                      <span>Class average: 78.15%</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="text-sm font-medium text-[#1E2B3A]">Engagement Metrics</div>
+                    <div class="text-sm text-[#2D3B45] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>Assignments: 6/8 (Avg 7/8)</span>
+                      <span class="text-gray-400" aria-hidden="true">|</span>
+                      <span>Active minutes: 4 (Avg 11)</span>
+                      <span class="text-gray-400" aria-hidden="true">|</span>
+                      <span>Sessions: 3 (Avg 5)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Course Card 2: Tabular Comparison View -->
+                <div class="border border-gray-300 rounded-md p-4 space-y-4">
+                  <div>
+                    <div class="text-base font-bold text-[#1E2B3A]">SPH-W 116 #4060 &ndash; WILDERNESS FIRST AID</div>
+                    <div class="text-xs text-gray-600 mt-0.5">Non Standard Session (10/3/2026 &ndash; 10/4/2026)</div>
+                  </div>
+
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm text-[#2D3B45]">
+                      <thead>
+                        <tr class="border-b border-gray-300">
+                          <th scope="col" class="pb-2 pr-4 font-normal text-[#2D3B45]">Metric</th>
+                          <th scope="col" class="pb-2 pr-4 font-normal text-[#2D3B45]">Student</th>
+                          <th scope="col" class="pb-2 pr-4 font-normal text-[#2D3B45] whitespace-nowrap">Class average</th>
+                          <th scope="col" class="pb-2 pr-4 font-normal text-[#2D3B45]">Difference</th>
+                          <th scope="col" class="pb-2 w-8"><span class="sr-only">Direction</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="pt-2.5 pb-1.5 pr-4 whitespace-nowrap">Running grade</td>
+                          <td class="pt-2.5 pb-1.5 pr-4 whitespace-nowrap">88.42%</td>
+                          <td class="pt-2.5 pb-1.5 pr-4 whitespace-nowrap">78.15%</td>
+                          <td class="pt-2.5 pb-1.5 pr-4 whitespace-nowrap">+10.27%</td>
+                          <td class="pt-2.5 pb-1.5">
+                            <svg class="w-4 h-4 text-[#243142]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" role="img" aria-label="Above class average">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+                            </svg>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">Assignments</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">6/8</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">7/8</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">-1 assignment</td>
+                          <td class="py-1.5">
+                            <svg class="w-4 h-4 text-[#243142]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" role="img" aria-label="Below class average">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l6-6m-6 6l-6-6" />
+                            </svg>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">Active minutes (2 wks)</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">4</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">11</td>
+                          <td class="py-1.5 pr-4 whitespace-nowrap">-7 minutes</td>
+                          <td class="py-1.5">
+                            <svg class="w-4 h-4 text-[#243142]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" role="img" aria-label="Below class average">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l6-6m-6 6l-6-6" />
+                            </svg>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td class="pt-1.5 pb-0.5 pr-4 whitespace-nowrap">Sessions (2 wks)</td>
+                          <td class="pt-1.5 pb-0.5 pr-4 whitespace-nowrap">3</td>
+                          <td class="pt-1.5 pb-0.5 pr-4 whitespace-nowrap">5</td>
+                          <td class="pt-1.5 pb-0.5 pr-4 whitespace-nowrap">-2 sessions</td>
+                          <td class="pt-1.5 pb-0.5">
+                            <svg class="w-4 h-4 text-[#243142]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" role="img" aria-label="Below class average">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l6-6m-6 6l-6-6" />
+                            </svg>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Right Column: SER Card -->
+          <aside aria-labelledby="adrxSerCardHeading" class="bg-white border border-gray-200 rounded">
+            <div class="px-4 py-3 border-b border-gray-200">
+              <h2 id="adrxSerCardHeading" class="text-sm font-semibold text-[#1E2B3A]">SER</h2>
+            </div>
+            <div class="p-4 space-y-3.5">
+              <div class="flex items-center gap-2 text-sm text-[#2D3B45]">
+                <svg class="w-4 h-4 text-[#0D6800] shrink-0" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                <span>You have reviewed all feedback</span>
+              </div>
+              <button
+                type="button"
+                onclick="switchSystem('ser')"
+                class="w-full py-2 px-3 text-sm font-medium text-[#006298] border border-[#006298] rounded hover:bg-blue-50 text-center"
+              >
+                View SER Feedback
+              </button>
+            </div>
+          </aside>
+        </main>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Track sharing state for the Canvas LTI screen
+    let isSharingRunningGrades = false;
+    let lastSerInfoTrigger = null;
+
+    // SER Course Data matching screenshot
+    const serFallCourses = [
+      { id: 'f1', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '38219', lastSubmitted: 'September 27, 2026', shared: false },
+      { id: 'f2', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '41076', lastSubmitted: 'October 2, 2026', shared: false },
+      { id: 'f3', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '29845', lastSubmitted: 'September 18, 2026', shared: false },
+      { id: 'f4', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '33612', lastSubmitted: 'September 18, 2026', shared: false },
+      { id: 'f5', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '47903', lastSubmitted: 'September 28, 2026', shared: false },
+      { id: 'f6', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '31884', lastSubmitted: 'October 2, 2026', shared: false },
+      { id: 'f7', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '26509', lastSubmitted: 'October 7, 2026', shared: false }
+    ];
+
+    const serSpringCourses = [
+      { id: 's1', code: 'ENG-L 205', title: 'INTRODUCTION TO POETRY', lecture: '44128', lastSubmitted: null, shared: false },
+      { id: 's2', code: 'ENG-W 131', title: 'READING, WRITING, AND INQUIRY I', lecture: '39750', lastSubmitted: null, shared: false }
+    ];
+
+    // Global System Switcher (Canvas, SER, AdRx)
+    function switchSystem(systemKey) {
+      const workspaces = {
+        canvas: document.getElementById('canvasWorkspace'),
+        ser: document.getElementById('serWorkspace'),
+        adrx: document.getElementById('adrxWorkspace')
+      };
+
+      const buttons = {
+        canvas: document.getElementById('sysBtn-canvas'),
+        ser: document.getElementById('sysBtn-ser'),
+        adrx: document.getElementById('sysBtn-adrx')
+      };
+
+      Object.keys(workspaces).forEach((key) => {
+        const isActive = key === systemKey;
+        workspaces[key].classList.toggle('hidden', !isActive);
+
+        const btn = buttons[key];
+        const subText = btn.querySelector('span:last-child');
+        if (isActive) {
+          btn.setAttribute('aria-current', 'page');
+          btn.className = 'w-full text-left px-3 py-2.5 rounded-md text-xs font-semibold bg-white text-[#1E2B3A] shadow-sm transition-colors';
+          if (subText) subText.className = 'block text-[11px] font-normal text-slate-600';
+        } else {
+          btn.removeAttribute('aria-current');
+          btn.className = 'w-full text-left px-3 py-2.5 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors';
+          if (subText) subText.className = 'block text-[11px] font-normal text-slate-400';
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Canvas sidebar collapse/expand on mobile/desktop
+    const toggleNavBtn = document.getElementById('toggleNavBtn');
+    const courseSidebar = document.getElementById('courseSidebar');
+    if (toggleNavBtn && courseSidebar) {
+      toggleNavBtn.addEventListener('click', () => {
+        const isHidden = courseSidebar.classList.toggle('hidden');
+        toggleNavBtn.setAttribute('aria-expanded', String(!isHidden));
+      });
+    }
+
+    // Switch Canvas view to embedded Class Insights Sharing screen
+    function showClassInsightsView() {
+      document.getElementById('settingsView').classList.add('hidden');
+      document.getElementById('classInsightsView').classList.remove('hidden');
+      document.getElementById('courseSettingsRightSidebar').classList.add('hidden');
+      document.getElementById('canvasSettingsGrid').classList.remove('md:grid-cols-[1fr_220px]', 'lg:grid-cols-[1fr_240px]');
+      document.getElementById('breadcrumbCurrent').textContent = 'Share Class Insights';
+
+      const linkBtn = document.getElementById('shareClassInsightsLink');
+      if (linkBtn) {
+        linkBtn.className = 'w-full text-left py-2.5 flex items-center gap-2.5 bg-gray-100 font-semibold text-gray-900 px-2 rounded transition-colors';
+      }
+
+      document.getElementById('runningGradesSwitch').focus();
+    }
+
+    // Switch Canvas view back to Course Details Settings
+    function showSettingsView() {
+      document.getElementById('classInsightsView').classList.add('hidden');
+      document.getElementById('settingsView').classList.remove('hidden');
+      document.getElementById('courseSettingsRightSidebar').classList.remove('hidden');
+      document.getElementById('canvasSettingsGrid').classList.add('md:grid-cols-[1fr_220px]', 'lg:grid-cols-[1fr_240px]');
+      document.getElementById('breadcrumbCurrent').textContent = 'Settings';
+
+      const linkBtn = document.getElementById('shareClassInsightsLink');
+      if (linkBtn) {
+        linkBtn.className = 'w-full text-left py-2.5 flex items-center gap-2.5 hover:bg-gray-50 px-1 rounded transition-colors';
+      }
+    }
+
+    // Toggle Canvas Share Running Grades switch
+    function toggleRunningGrades() {
+      isSharingRunningGrades = !isSharingRunningGrades;
+
+      const switchBtn = document.getElementById('runningGradesSwitch');
+      const switchText = document.getElementById('switchText');
+      const iconOff = document.getElementById('iconOff');
+      const iconOn = document.getElementById('iconOn');
+      const savedIndicator = document.getElementById('savedIndicator');
+
+      switchBtn.setAttribute('aria-checked', String(isSharingRunningGrades));
+      switchText.textContent = isSharingRunningGrades ? 'On' : 'Off';
+
+      if (isSharingRunningGrades) {
+        iconOff.classList.add('hidden');
+        iconOn.classList.remove('hidden');
+        savedIndicator.classList.remove('hidden');
+      } else {
+        iconOn.classList.add('hidden');
+        iconOff.classList.remove('hidden');
+        savedIndicator.classList.add('hidden');
+      }
+    }
+
+    // Render SER Course Rows
+    function renderSerCourseRows(courses, containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      container.innerHTML = courses.map((course) => {
+        const lastSubmittedHtml = course.lastSubmitted
+          ? `<span class="text-gray-700">Last Submitted: ${course.lastSubmitted}</span>`
+          : '';
+
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-3 md:gap-4 items-center">
+            <div>
+              <div class="text-sm sm:text-[15px]">
+                <a href="#course-${course.id}" onclick="event.preventDefault();" class="font-bold text-[#006298] underline hover:text-[#004d78]">
+                  ${course.code}
+                </a>
+                <a href="#course-title-${course.id}" onclick="event.preventDefault();" class="ml-1.5 text-[#006298] underline hover:text-[#004d78]">
+                  ${course.title}
+                </a>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-x-8 gap-y-1 text-xs sm:text-[13px] text-[#2D3B45]">
+                <span>Lecture #${course.lecture}</span>
+                ${lastSubmittedHtml}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                role="switch"
+                aria-checked="${course.shared}"
+                aria-label="Share running grades for ${course.code} Lecture #${course.lecture}"
+                onclick="toggleSerCourseSwitch('${course.id}')"
+                class="rvt-switch shrink-0"
+              >
+                <span class="rvt-switch-thumb" aria-hidden="true">
+                  ${course.shared
+                    ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>`
+                    : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`
+                  }
+                </span>
+                <span class="rvt-switch-label" aria-hidden="true">${course.shared ? 'On' : 'Off'}</span>
+              </button>
+              <span aria-live="polite" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#0D6800] whitespace-nowrap">
+                ${course.shared && course.justSaved
+                  ? `<svg width="16" height="16" class="w-4 h-4 shrink-0 text-[#0D6800]" fill="none" stroke="currentColor" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.75" stroke-width="1.75" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8.25L7 10.25L11.25 6" /></svg><span>Saved</span>`
+                  : ''
+                }
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Toggle individual SER course switch
+    function toggleSerCourseSwitch(courseId) {
+      const allCourses = [...serFallCourses, ...serSpringCourses];
+      const target = allCourses.find((c) => c.id === courseId);
+      if (!target) return;
+
+      target.shared = !target.shared;
+      target.justSaved = target.shared;
+
+      renderSerCourseRows(serFallCourses, 'serFallCoursesList');
+      renderSerCourseRows(serSpringCourses, 'serSpringCoursesList');
+    }
+
+    // Open & Close SER Non-Modal Info Dialog
+    function openSerInfoDialog(triggerBtn) {
+      lastSerInfoTrigger = triggerBtn || document.activeElement;
+      const dialog = document.getElementById('serInfoDialog');
+      dialog.classList.remove('hidden');
+      document.getElementById('serInfoDialogCloseBtn').focus();
+    }
+
+    function closeSerInfoDialog() {
+      const dialog = document.getElementById('serInfoDialog');
+      dialog.classList.add('hidden');
+      if (lastSerInfoTrigger) {
+        lastSerInfoTrigger.focus();
+      }
+    }
+
+    // Close SER dialog on Escape key or click outside
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const dialog = document.getElementById('serInfoDialog');
+        if (dialog && !dialog.classList.contains('hidden')) {
+          closeSerInfoDialog();
+        }
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const dialog = document.getElementById('serInfoDialog');
+      if (!dialog || dialog.classList.contains('hidden')) return;
+      const clickedTrigger = e.target.closest('button[aria-label="About sharing running grades"]');
+      if (!dialog.contains(e.target) && !clickedTrigger) {
+        closeSerInfoDialog();
+      }
+    });
+
+    // Toggle AdRx Student Profile sidebar visibility
+    function toggleAdrxSidebar() {
+      const sidebar = document.getElementById('adrxStudentSidebar');
+      const showBtn = document.getElementById('adrxShowSidebarBtn');
+      const isHidden = sidebar.classList.toggle('hidden');
+      if (showBtn) {
+        showBtn.classList.toggle('hidden', !isHidden);
+      }
+    }
+
+    // Initial render of SER course rows
+    renderSerCourseRows(serFallCourses, 'serFallCoursesList');
+    renderSerCourseRows(serSpringCourses, 'serSpringCoursesList');
+  </script>
+</body>
+</html>
